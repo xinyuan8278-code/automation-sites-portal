@@ -35,6 +35,11 @@ jobs:
           cp "$TMP/gate.js" js/gate.js
           echo "fetched: $(grep -o '<title>[^<]*</title>' index.html || true)"
 
+      - name: Apply known link corrections
+        run: |
+          # 源站暂未改登记时的定点校正：美股科技日报 #10 旧链接 -> 新地址（源站修好后自动 no-op，幂等）
+          python3 tools/patch_portal.py index.html
+
       - name: Commit if changed
         run: |
           git config user.name "github-actions[bot]"
