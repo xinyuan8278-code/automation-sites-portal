@@ -5,8 +5,8 @@
 源站 build_site_portal.py 仍登记着旧地址：
   #10 美股科技日报  https://ebebb8d7df4a444ebbfa915d90746281.app.workbuddy.host/?sharecode=R2KQXOIQVV  (404)
   #3  美债收益率监控 https://us-treasury-monitor.netlify.app                                           (404)
-实际现地址：
-  #10 https://us-tech-morning-report.app.workbuddy.host/?sharecode=R2KQXOIQVV
+实际现地址（均已迁 GitHub Pages）：
+  #10 https://xinyuan8278-code.github.io/us-tech-morning-report/
   #3  https://xinyuan8278-code.github.io/us-treasury-monitor/
 
 本脚本在镜像同步时对抓回的 index.html 做定点校正（对源站已改对的部分自动跳过，幂等）：
@@ -30,7 +30,9 @@ UA = {"User-Agent": "Mozilla/5.0"}
 TZ8 = datetime.timezone(datetime.timedelta(hours=8))
 
 OLD_HOST_10 = "ebebb8d7df4a444ebbfa915d90746281.app.workbuddy.host"
+OLD_APP_10 = "us-tech-morning-report.app.workbuddy.host"
 OLD_NETLIFY_3 = "https://us-treasury-monitor.netlify.app"
+NEW_URL_10 = "https://xinyuan8278-code.github.io/us-tech-morning-report/"
 NEW_URL_3 = "https://xinyuan8278-code.github.io/us-treasury-monitor/"
 FEED_URL = "https://xinyuan8278-code.github.io/fed-officials-watch/?v=1210"
 
@@ -46,10 +48,10 @@ SITES = [
         "chip_cls": "d",
         "plan": "每日早 07:30 更新（本机无流水线）",
         "plan2": "外部托管，无本机定时任务",
-        "note": "外部托管（Workbuddy 应用，链接带 sharecode；原 netlify 站已迁出）；每日早 07:30 更新，"
+        "note": "已迁 GitHub Pages 托管（原 Workbuddy 应用链接停用，原 netlify 站已迁出）；每日早 07:30 更新，"
                 "页面标题「美股科技板块前一交易日行情日报」；更新判断看 HTTP Last-Modified，「数据截至」取 data.js 的交易日",
-        "url": "https://us-tech-morning-report.app.workbuddy.host/?sharecode=R2KQXOIQVV",
-        "data_url": "https://us-tech-morning-report.app.workbuddy.host/data.js?sharecode=R2KQXOIQVV",
+        "url": NEW_URL_10,
+        "data_url": NEW_URL_10 + "data.js",
         "old_marker": OLD_HOST_10.lower(),
     },
     {
@@ -70,7 +72,9 @@ SITES = [
     },
 ]
 OLD_REPLACE = [
-    (OLD_HOST_10, "us-tech-morning-report.app.workbuddy.host"),
+    ("https://" + OLD_HOST_10 + "/?sharecode=R2KQXOIQVV", NEW_URL_10),
+    (OLD_HOST_10, "xinyuan8278-code.github.io/us-tech-morning-report"),
+    (OLD_APP_10, "xinyuan8278-code.github.io/us-tech-morning-report"),
     (OLD_NETLIFY_3, NEW_URL_3),
 ]
 
@@ -242,7 +246,7 @@ def main():
     for site in SITES:
         m = get_row(s, site["no"])
         row = m.group(0)
-        needs_fix = ("探活失败" in row) or ('data-level="bad"' in row) or (site["old_marker"] in row.lower())
+        needs_fix = (site["url"] not in row) or ("探活失败" in row) or ('data-level="bad"' in row)
         if needs_fix:
             httpdate, lm_dt = fetch_lm(site["url"])
             asof, asof_label, extra = fetch_data(site)
@@ -364,14 +368,23 @@ def main():
             s = shift_num(s, r'<div class="k">日更</div><div class="v">(\d+)</div>', -1, "KPI 日更")
             s = shift_num(s, r'<div class="k">周更</div><div class="v">(\d+)</div>', +1, "KPI 周更")
 
-    # ---- 6) 页脚「外部托管 N 个站」说明（#3 并入 GitHub Pages 分组、去掉 netlify 条目） ----
+    # ---- 6) 页脚「外部托管 N 个站」说明（#3/#10 并入 GitHub Pages 分组、去掉 netlify / workbuddy 条目） ----
+    footer_names = []
     if any(x["no"] == 3 for x in fixed):
+        footer_names.append("美债收益率监控")
+    if any(x["no"] == 10 for x in fixed):
+        footer_names.append("美股科技日报")
+    if footer_names:
         fm = re.search(r'(<b>xinyuan8278-code\.github\.io</b>\s*×)(\d+)(\s*=\s*[^；<]*)', s)
-        if fm and "美债收益率监控" not in fm.group(3):
-            new_list = fm.group(3).rstrip() + " / 美债收益率监控"
-            s = s[: fm.start()] + fm.group(1) + str(int(fm.group(2)) + 1) + new_list + s[fm.end():]
+        if fm:
+            cur = fm.group(3)
+            add = [n for n in footer_names if n not in cur]
+            if add:
+                s = (s[: fm.start()] + fm.group(1) + str(int(fm.group(2)) + len(add))
+                     + cur.rstrip() + " / " + " / ".join(add) + s[fm.end():])
         s = re.sub(r'；\s*<b>us-treasury-monitor\.netlify\.app</b>\s*×1\s*=\s*美债收益率监控', '', s)
-        # 页脚外部托管个数（7）不变；仅 GitHub Pages 组由 5 变 6
+        s = re.sub(r'；\s*<b>[^<]*(?:us-tech-morning-report\.app\.workbuddy\.host|' + re.escape(OLD_HOST_10) +
+                   r')</b>\s*×1\s*=\s*美股科技日报', '', s)
 
     # ---- 7) #1 计划文案补上 09:30 口径（只改一次，幂等） ----
     s = s.replace('<div class="sub">每日（GitHub 侧更新，本机无流水线）</div>',
@@ -383,6 +396,8 @@ def main():
     for old, _ in OLD_REPLACE:
         if old.lower() in s.lower():
             raise SystemExit("patch: old address still present: %s" % old)
+    if OLD_APP_10 in s:
+        raise SystemExit("patch: old app host still present: %s" % OLD_APP_10)
 
     if s != orig_text:
         open(path, "w", encoding="utf-8").write(s)
