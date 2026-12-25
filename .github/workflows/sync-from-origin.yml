@@ -3,6 +3,7 @@ name: sync-from-origin
 on:
   schedule:
     - cron: '32 * * * *'   # 每小时 32 分（源站每小时 25 分重建，留 7 分钟余量；UTC 与北京时间整点差 8 小时，分钟不变）
+    - cron: '47 * * * *'   # 备份触发：GitHub 定时调度偶发漏跑时补一次
   workflow_dispatch:
 
 permissions:
